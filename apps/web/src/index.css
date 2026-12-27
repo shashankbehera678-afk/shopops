@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --color-ink: #1c1512;
+  --color-orange: #ff8a1f;
+  --color-burnt: #a84a00;
+  --color-beige: #eadfd7;
+  --color-shell: #f7f3f0;
+  --color-mute: #655b55;
+  --color-line: #e9e2dd;
+  --color-edge: #8f837b;
+  --color-good: #1d5c22;
+  --color-bad: #94241b;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-white font-sans text-ink antialiased; }
+  h1, h2, h3 { @apply font-bold tracking-tight; }
+  button, select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+}
+
+@utility wrap { @apply mx-auto w-full max-w-310 px-4; }
+@utility btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-6 font-semibold text-white hover:bg-[#3a2e28] disabled:bg-[#b5aaa3]; }
+@utility btn-line { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-edge bg-white px-6 font-semibold text-ink hover:bg-shell disabled:text-edge; }
+@utility link { @apply inline-flex min-h-11 items-center font-semibold text-burnt hover:underline; }
+@utility field { @apply h-12 w-full rounded-xl border border-edge bg-white px-4 text-base text-ink; }
+@utility panel { @apply min-w-0 rounded-2xl border border-line bg-white p-5; }
