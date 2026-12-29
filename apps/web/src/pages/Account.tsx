@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import AddressForm from '../components/AddressForm';
-import { Empty, Field, Grid, Page } from '../components/ui';
+import { Empty, Field, Page, ProductList } from '../components/ui';
 import { products } from '../lib/catalog';
 import { useStore } from '../lib/store';
 
@@ -76,7 +76,7 @@ export function Account() {
 export function Wishlist() {
   const { wishlist } = useStore();
   const saved = products.filter((p) => wishlist.includes(p.id));
-  return <Page title="Wishlist">{saved.length ? <Grid products={saved} /> : <Empty title="Nothing saved yet" text="Tap the heart on a product to keep it here." />}</Page>;
+  return <Page title="Wishlist">{saved.length ? <ProductList products={saved} /> : <Empty title="Nothing saved yet" text="Tap the heart on a product to keep it here." />}</Page>;
 }
 
 export const NotFound = () => <Page title="Page not found"><Empty title="There’s nothing here" text="The link may be old or mistyped." to="/" action="Go to the home page" /></Page>;

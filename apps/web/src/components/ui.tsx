@@ -167,11 +167,26 @@ export function Quantity({ value, max, onChange, name }: { value: number; max: n
   );
 }
 
-export function ProductCard({ product: p }: { product: Product }) {
+function Rating({ product: p }: { product: Product }) {
+  return <span><span aria-hidden="true">★ </span><span className="sr-only">Rated </span>{p.rating} ({compact(p.reviews)})</span>;
+}
+
+function AddButton({ product: p }: { product: Product }) {
   const { stock, cart, addToCart } = useStore();
   const left = stock[p.id] ?? 0;
   const inCart = cart[p.id] ?? 0;
   const full = left === 0 || inCart >= left;
+  return (
+    <button type="button" disabled={full} onClick={() => addToCart(p.id)} aria-label={left === 0 ? `Out of stock: ${p.name}` : full ? `All remaining stock is in your cart: ${p.name}` : `Add to cart: ${p.name}`} className="relative z-10 grid size-11.5 shrink-0 place-items-center rounded-full bg-ink text-white hover:bg-[#3a2e28] disabled:bg-[#b5aaa3]">
+      <Icon name="cart" size={21} />
+      {inCart > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-orange px-1 text-center text-[13px] font-bold leading-5 text-ink">{inCart}</span>}
+    </button>
+  );
+}
+
+export function ProductCard({ product: p }: { product: Product }) {
+  const { stock } = useStore();
+  const left = stock[p.id] ?? 0;
   return (
     <article className="relative flex min-w-0 flex-col gap-1 rounded-[18px] bg-shell p-4">
       <Art id={p.art} label={p.name} tint={p.tint} className={`-mx-4 -mt-4 w-[calc(100%+2rem)] max-w-none rounded-t-[18px] ${left === 0 ? 'opacity-45' : ''}`} />
@@ -181,11 +196,8 @@ export function ProductCard({ product: p }: { product: Product }) {
       <p className="text-[15px] text-mute">{p.kind}</p>
       <div className="mt-1"><Price product={p} /></div>
       <div className="mt-auto flex min-h-12 items-center justify-between gap-1 text-sm">
-        {left < 5 ? <StockNote left={left} /> : <span><span aria-hidden="true">★ </span><span className="sr-only">Rated </span>{p.rating} ({compact(p.reviews)})</span>}
-        <button type="button" disabled={full} onClick={() => addToCart(p.id)} aria-label={left === 0 ? `Out of stock: ${p.name}` : full ? `All remaining stock is in your cart: ${p.name}` : `Add to cart: ${p.name}`} className="relative z-10 grid size-11.5 shrink-0 place-items-center rounded-full bg-ink text-white hover:bg-[#3a2e28] disabled:bg-[#b5aaa3]">
-          <Icon name="cart" size={21} />
-          {inCart > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-orange px-1 text-center text-[13px] font-bold leading-5 text-ink">{inCart}</span>}
-        </button>
+        {left < 5 ? <StockNote left={left} /> : <Rating product={p} />}
+        <AddButton product={p} />
       </div>
       <div className="absolute right-1.5 top-1.5 z-10"><WishButton product={p} /></div>
     </article>
@@ -194,6 +206,35 @@ export function ProductCard({ product: p }: { product: Product }) {
 
 export const Grid = ({ products }: { products: Product[] }) => (
   <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">{products.map((p) => <ProductCard key={p.id} product={p} />)}</div>
+);
+
+/** The same details and actions as ProductCard, laid out as one full-width row. */
+function ProductRow({ product: p }: { product: Product }) {
+  const { stock } = useStore();
+  const left = stock[p.id] ?? 0;
+  return (
+    <li className="relative flex items-center gap-3 rounded-[18px] bg-shell p-3 sm:gap-5 sm:pr-5">
+      <Art id={p.art} label={p.name} tint={p.tint} className={`w-24 shrink-0 rounded-xl sm:w-32 ${left === 0 ? 'opacity-45' : ''}`} />
+      <div className="grid min-w-0 flex-1 gap-1 md:grid-cols-[1fr_15rem] md:items-center md:gap-5">
+        <div className="min-w-0">
+          <h2 className="text-[17px] font-semibold leading-snug tracking-normal">
+            <Link to={`/product/${p.id}`} className="after:absolute after:inset-0 after:rounded-[18px] hover:underline">{p.name}</Link>
+          </h2>
+          <p className="text-[15px] text-mute">{p.kind}</p>
+          <p className="mt-1 text-sm">{left < 5 ? <StockNote left={left} /> : <Rating product={p} />}</p>
+        </div>
+        <Price product={p} />
+      </div>
+      <div className="relative z-10 flex shrink-0 flex-col items-center gap-2 sm:flex-row sm:gap-3">
+        <WishButton product={p} />
+        <AddButton product={p} />
+      </div>
+    </li>
+  );
+}
+
+export const ProductList = ({ products }: { products: Product[] }) => (
+  <ul className="grid gap-3">{products.map((p) => <ProductRow key={p.id} product={p} />)}</ul>
 );
 
 export const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
