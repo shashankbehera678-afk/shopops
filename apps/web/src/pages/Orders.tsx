@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { Art, Empty, Icon, Page, Status, dateOf, when } from '../components/ui';
+import { announce, focusNext } from '../lib/a11y';
 import { productById } from '../lib/catalog';
 import { FLOW, canCancel, money } from '../lib/pricing';
 import { useStore } from '../lib/store';
@@ -25,8 +26,8 @@ export function Orders() {
     <Page title="My orders">
       {!mine.length ? <Empty title="No orders yet" text="Orders you place will appear here." /> : (
         <>
-          <div role="group" aria-label="Filter orders" className="mb-3 flex gap-5 overflow-x-auto border-b border-line">
-            {Object.keys(tabs).map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={`min-h-11 shrink-0 border-b-3 px-1 ${tab === t ? 'border-orange font-bold' : 'border-transparent'}`}>{t}</button>)}
+          <div role="group" aria-label="Filter orders" className="mb-3 flex gap-3 overflow-x-auto border-b border-line">
+            {Object.keys(tabs).map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={`min-h-11 shrink-0 border-b-3 px-2.5 focus-visible:-outline-offset-3 focus-visible:shadow-none ${tab === t ? 'border-orange font-bold' : 'border-transparent'}`}>{t}</button>)}
           </div>
           {shown.length ? (
             <ul className="divide-y divide-line">
@@ -62,7 +63,7 @@ export function OrderPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="grid gap-6">
           <section className="rounded-3xl border border-line p-6">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">Order {order.id}</h2><Status status={order.status} /></div>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h2 id="order-status" className="text-xl">Order {order.id}</h2><Status status={order.status} /></div>
             <ol className="flex flex-col sm:flex-row">
               {steps.map((s, i) => {
                 const at = order.history.find((h) => h.status === s)?.at;
@@ -79,8 +80,8 @@ export function OrderPage() {
           </section>
           {order.address && <section><h2 className="mb-1 text-xl">Delivering to</h2><p>{order.address.recipient}, {order.address.line1}, {order.address.city}, {order.address.state} {order.address.pin}</p></section>}
           {canCancel(order.status) && (asking ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-shell p-4"><p className="font-semibold">Cancel this order?</p><button type="button" className="btn bg-bad" onClick={() => { setStatus(order.id, 'Cancelled', order.customer); setAsking(false); }}>Yes, cancel it</button><button type="button" className="btn-line" onClick={() => setAsking(false)}>Keep order</button></div>
-          ) : <button type="button" className="link justify-self-start text-bad" onClick={() => setAsking(true)}>Cancel order</button>)}
+            <div role="group" aria-label="Cancel this order?" className="flex flex-wrap items-center gap-3 rounded-2xl bg-shell p-4"><p className="font-semibold">Cancel this order?</p><button type="button" className="btn bg-bad" onClick={() => { setStatus(order.id, 'Cancelled', order.customer); setAsking(false); announce('Order cancelled'); focusNext('order-status'); }}>Yes, cancel it</button><button type="button" id="order-keep" className="btn-line" onClick={() => { setAsking(false); focusNext('order-cancel'); }}>Keep order</button></div>
+          ) : <button type="button" id="order-cancel" className="link justify-self-start text-bad" onClick={() => { setAsking(true); focusNext('order-keep'); }}>Cancel order</button>)}
         </div>
         <section aria-label="Order summary" className="grid gap-5 rounded-3xl bg-shell p-6">
           <ul className="grid gap-2">{order.items.map((i) => <li key={i.productId} className="flex justify-between gap-4"><span>{i.name} × {i.qty}</span><span>{money(i.unitPrice * i.qty)}</span></li>)}</ul>

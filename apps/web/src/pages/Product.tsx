@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Art, Empty, Grid, Icon, Page, Price, Quantity, StockNote, WishButton, useTitle } from '../components/ui';
+import { focusNext } from '../lib/a11y';
 import { categories, productById, products } from '../lib/catalog';
 import { useStore } from '../lib/store';
 
@@ -45,11 +46,11 @@ function Details({ id }: { id: string }) {
           {room > 0 ? (
             <div className="flex w-full flex-wrap items-center gap-3">
               <Quantity name={product.name} value={chosen} max={room} onChange={setQty} />
-              <button type="button" className="btn flex-1 sm:flex-none sm:px-10" onClick={() => { if (addToCart(id, chosen)) { setAdded(true); setQty(1); } }}>Add to cart</button>
+              <button type="button" className="btn flex-1 sm:flex-none sm:px-10" onClick={() => { if (addToCart(id, chosen)) { setAdded(true); setQty(1); if (chosen === room) focusNext('view-cart'); } }}>Add to cart</button>
               <button type="button" className="btn-line flex-1 sm:flex-none" onClick={() => { if (addToCart(id, chosen)) go('/cart'); }}>Buy now</button>
             </div>
           ) : left > 0 ? <p className="font-medium text-burnt">All remaining stock is in your cart.</p> : null}
-          <p role="status" className="min-h-6">{added && <>Added. You have {inCart} in your cart. <Link to="/cart" className="font-semibold text-burnt underline">View cart</Link></>}</p>
+          <p role="status" className="min-h-6">{added && <>Added. You have {inCart} in your cart. <Link id="view-cart" to="/cart" className="font-semibold text-burnt underline">View cart</Link></>}</p>
         </div>
       </div>
       <h2 className="mb-4 mt-12 text-[26px]">You may also like</h2>

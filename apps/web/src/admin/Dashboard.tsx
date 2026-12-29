@@ -1,18 +1,19 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Field, Icon, Logo, Status, useTitle, when, type IconName } from '../components/ui';
+import { announce, focusFirstError, focusNext } from '../lib/a11y';
 import { products } from '../lib/catalog';
 import { canCancel, money, nextStatus } from '../lib/pricing';
 import { change, periodStats, placedAt } from '../lib/stats';
 import { useStore } from '../lib/store';
-import type { Product } from '../lib/types';
+import type { OrderStatus, Product } from '../lib/types';
 import { Count, useSeen } from './motion';
 
 const later: [string, IconName][] = [['Products', 'box'], ['Categories', 'grid'], ['Offers', 'tag'], ['Customers', 'users'], ['Reports', 'chart'], ['Settings', 'gear']];
 const here: [string, IconName, string][] = [['Dashboard', 'home', 'top'], ['Orders', 'list', 'orders'], ['Inventory', 'stock', 'stock'], ['Activity log', 'clock', 'activity']];
 
 const Panel = ({ title, id, children, note }: { title: string; id?: string; children: ReactNode; note?: ReactNode }) => (
-  <section id={id} aria-label={title} className="panel scroll-mt-4">
+  <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className="panel scroll-mt-4">
     <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3"><h2 className="text-lg">{title}</h2>{note}</div>
     {children}
   </section>
@@ -36,11 +37,20 @@ function SalesChart({ daily }: { daily: { day: number; sales: number }[] }) {
         <div aria-hidden="true" className="flex h-66 flex-col justify-between text-right text-sm text-mute">{[top, top / 2, 0].map((v) => <span key={v} className="-my-2.5">{short(v)}</span>)}</div>
         <div className="min-w-0 flex-1">
           <div ref={ref} data-seen={seen} role="img" aria-label={`Daily sales. Best day ${label(daily[best]!.day)} with ${money(daily[best]!.sales)}.`} onMouseLeave={() => setHover(null)} className={`flex h-66 items-end border-b border-edge bg-[linear-gradient(var(--color-line)_1px,transparent_1px)] bg-size-[100%_50%] ${every > 1 ? 'gap-px sm:gap-1' : 'gap-2 sm:gap-5'}`}>
-            {daily.map((d, i) => <div key={d.day} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} className="flex h-full flex-1 items-end"><div className={`chart-bar w-full rounded-t ${i === (hover ?? best) ? 'bg-orange' : 'bg-[#ffd3a6]'}`} style={{ height: `${(d.sales / top) * 100}%`, animationDelay: `${(i / daily.length) * 300}ms` }} /></div>)}
+            {daily.map((d, i) => <div key={d.day} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} className="flex h-full flex-1 items-end"><div className={`chart-bar w-full rounded-t ${i === (hover ?? best) ? 'bg-ink' : 'bg-[#d9731a]'}`} style={{ height: `${(d.sales / top) * 100}%`, animationDelay: `${(i / daily.length) * 300}ms` }} /></div>)}
           </div>
-          <div aria-hidden="true" className="flex pt-2 text-sm text-mute">{daily.filter((_, i) => i % every === 0).map((d, i, all) => <span key={d.day} className="whitespace-nowrap text-center" style={{ flex: every > 1 ? (i === all.length - 1 ? daily.length % every || every : every) : 1, textAlign: every > 1 ? 'left' : 'center' }}>{every > 1 ? label(d.day) : new Date(d.day).toLocaleDateString('en-IN', { weekday: 'short' })}</span>)}</div>
+          <div aria-hidden="true" className="flex overflow-hidden pt-2 text-sm text-mute">{daily.filter((_, i) => i % every === 0).map((d, i, all) => <span key={d.day} className="whitespace-nowrap text-center" style={{ flex: every > 1 ? (i === all.length - 1 ? daily.length % every || every : every) : 1, textAlign: every > 1 ? 'left' : 'center' }}>{every > 1 ? label(d.day) : new Date(d.day).toLocaleDateString('en-IN', { weekday: 'short' })}</span>)}</div>
         </div>
       </div>
+      <details className="mt-4 border-t border-line pt-2">
+        <summary className="min-h-8 py-1 font-semibold text-burnt">Daily figures as a table</summary>
+        <div tabIndex={0} role="region" aria-label="Daily sales table" className="mt-2 max-h-72 overflow-y-auto px-1">
+          <table className="w-full text-left text-[15px]">
+            <thead><tr className="bg-shell text-sm"><th scope="col" className="px-3 py-2 font-semibold">Day</th><th scope="col" className="px-3 py-2 text-right font-semibold">Sales</th></tr></thead>
+            <tbody>{[...daily].reverse().map((d) => <tr key={d.day} className="border-b border-line last:border-0"><th scope="row" className="px-3 py-1.5 font-normal">{label(d.day)}</th><td className="px-3 py-1.5 text-right font-semibold">{money(d.sales)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }
@@ -91,7 +101,7 @@ function AdjustStock({ product, onClose }: { product: Product; onClose: () => vo
   }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="adjust" className="m-auto w-[min(440px,calc(100%-32px))] rounded-3xl p-6 text-ink backdrop:bg-ink/50">
-      <form noValidate className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const problem = value.trim() === '' ? 'Enter a number.' : adjustStock(product.id, Number(value), reason); if (problem) setError(problem); else ref.current?.close(); }}>
+      <form noValidate className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; const problem = value.trim() === '' ? 'Enter a number.' : adjustStock(product.id, Number(value), reason); if (problem) { setError(problem); focusFirstError(form); } else { ref.current?.close(); announce(`Stock updated: ${product.name}`); } }}>
         <div><h2 id="adjust" className="text-xl">Adjust stock</h2><p className="text-mute">{product.name}, {stock[product.id]} in stock now</p></div>
         <Field label="Add or remove (use a minus sign to remove)" type="number" step={1} value={value} error={error} autoFocus onChange={(e) => { setValue(e.target.value); setError(undefined); }} />
         <label className="text-sm font-semibold">Reason<select value={reason} onChange={(e) => setReason(e.target.value)} className="field mt-1 font-normal">{reasons.map((r) => <option key={r}>{r}</option>)}</select></label>
@@ -120,15 +130,39 @@ export default function Dashboard({ onSignOut }: { onSignOut: () => void }) {
     ['Total orders', stats.now.orders, count, 'box', change(stats.now.orders, stats.before.orders)],
     ['Active customers', stats.now.customers, count, 'users', change(stats.now.customers, stats.before.customers)],
   ];
+  const [current, setCurrent] = useState('top');
+  const picked = useRef('');
+  useEffect(() => focusNext(), []);
+  // Highlights the section in view. A section chosen in the menu wins while it is on screen,
+  // because the last ones may never reach the top of the page.
+  useEffect(() => {
+    let wait = 0;
+    const look = () => {
+      const top = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
+      const chosen = picked.current && top(picked.current);
+      if (chosen !== '' && chosen > -40 && chosen < innerHeight) return setCurrent(picked.current);
+      picked.current = '';
+      setCurrent(here.map(([, , id]) => id).filter((id) => top(id) < innerHeight / 3).at(-1) ?? 'top');
+    };
+    const onScroll = () => { clearTimeout(wait); wait = window.setTimeout(look, 120); };
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => { clearTimeout(wait); removeEventListener('scroll', onScroll); };
+  }, []);
+  const move = (id: string, status: OrderStatus) => {
+    setStatus(id, status, 'Admin');
+    announce(`Order ${id} is now ${status.toLowerCase()}`);
+    // The button may be gone once an order is finished.
+    if (status === 'Cancelled' || !nextStatus(status)) focusNext(`row-${id}`, 'orders');
+  };
   const nav = 'relative flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3.5 text-[15px]';
 
   return (
-    <div id="top" className="flex min-h-dvh flex-col bg-shell lg:flex-row">
-      <aside className="shrink-0 bg-ink px-3 py-5 lg:w-60">
+    <div id="top" tabIndex={-1} className="flex min-h-dvh flex-col bg-shell lg:flex-row">
+      <aside className="on-dark shrink-0 bg-ink px-3 py-5 lg:w-60">
         <div className="mb-4 flex items-center gap-2 px-3"><Link to="/" aria-label="ShopOps store"><Logo light /></Link><span className="text-sm text-[#d8cdc6]">Admin</span></div>
-        <nav aria-label="Admin" className="flex gap-1 overflow-x-auto lg:flex-col">
-          {here.map(([name, icon, id], i) => (
-            <a key={name} href={`#${id}`} className={`${nav} ${i === 0 ? 'bg-[#4a3f39] font-semibold text-white' : 'font-medium text-[#e6dcd5] hover:bg-[#2f2621]'}`}><Icon name={icon} size={20} />{name}
+        <nav aria-label="Admin" className="-m-1.5 flex gap-1 overflow-x-auto p-1.5 lg:flex-col">
+          {here.map(([name, icon, id]) => (
+            <a key={name} href={`#${id}`} aria-current={current === id ? 'true' : undefined} onClick={() => { picked.current = id; setCurrent(id); }} className={`${nav} ${current === id ? 'bg-[#4a3f39] font-semibold text-white' : 'font-medium text-[#e6dcd5] hover:bg-[#2f2621]'}`}><Icon name={icon} size={20} />{name}
               {name === 'Orders' && waiting > 0 && <span className="ml-auto rounded-full bg-orange px-2 text-[13px] font-bold text-ink">{waiting}<span className="sr-only"> waiting</span></span>}
               {name === 'Inventory' && low.length > 0 && <span className="ml-auto rounded-full bg-orange px-2 text-[13px] font-bold text-ink">{low.length}<span className="sr-only"> low</span></span>}
             </a>
@@ -172,14 +206,14 @@ export default function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                       const next = nextStatus(o.status);
                       return (
                         <tr key={o.id} className="border-b border-line last:border-0">
-                          <th scope="row" className="whitespace-nowrap px-3 py-2 font-semibold">{o.id}</th>
+                          <th id={`row-${o.id}`} scope="row" className="whitespace-nowrap px-3 py-2 font-semibold">{o.id}</th>
                           <td className="whitespace-nowrap px-3 py-2">{o.customer}</td>
                           <td className="whitespace-nowrap px-3 py-2 text-right font-semibold">{money(o.total)}</td>
                           <td className="px-3 py-2"><Status status={o.status} /></td>
                           <td className="whitespace-nowrap px-3 py-2">{when(placedAt(o))}</td>
                           <td className="whitespace-nowrap px-3 py-1">
-                            {next ? <button type="button" className="link mr-4" aria-label={`Mark ${o.id} as ${next}`} onClick={() => setStatus(o.id, next, 'Admin')}>Mark {next.toLowerCase()}</button> : <span className="inline-flex min-h-11 items-center text-mute">Done</span>}
-                            {canCancel(o.status) && <button type="button" className="link text-bad" aria-label={`Cancel ${o.id}`} onClick={() => confirm(`Cancel order ${o.id}? This can’t be undone.`) && setStatus(o.id, 'Cancelled', 'Admin')}>Cancel</button>}
+                            {next ? <button type="button" className="link mr-4" aria-label={`Mark ${next.toLowerCase()}: ${o.id}`} onClick={() => move(o.id, next)}>Mark {next.toLowerCase()}</button> : <span className="inline-flex min-h-11 items-center text-mute">Done</span>}
+                            {canCancel(o.status) && <button type="button" className="link text-bad" aria-label={`Cancel ${o.id}`} onClick={() => confirm(`Cancel order ${o.id}? This can’t be undone.`) && move(o.id, 'Cancelled')}>Cancel</button>}
                           </td>
                         </tr>
                       );
@@ -192,14 +226,14 @@ export default function Dashboard({ onSignOut }: { onSignOut: () => void }) {
           </Panel>
         <div className="grid items-start gap-3.5 xl:grid-cols-2">
           <Panel title="Low stock" id="stock">
-            {low.length ? <ul className="divide-y divide-line">{low.map((p) => <li key={p.id} className="flex items-center justify-between gap-3 py-2"><div><p className="font-semibold">{p.name}</p><p className={`text-sm ${stock[p.id] === 0 ? 'font-medium text-bad' : 'text-mute'}`}>{stock[p.id] === 0 ? 'Out of stock' : `${stock[p.id]} left`}, alert at {p.lowStockAt}</p></div><button type="button" className="btn-line min-h-11 px-4 text-sm" aria-label={`Adjust stock: ${p.name}`} onClick={() => setAdjusting(p)}>Adjust</button></li>)}</ul> : <p className="text-mute">Every product is above its alert level.</p>}
+            {low.length ? <ul className="divide-y divide-line">{low.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2"><div><p className="font-semibold">{p.name}</p><p className={`text-sm ${stock[p.id] === 0 ? 'font-medium text-bad' : 'text-mute'}`}>{stock[p.id] === 0 ? 'Out of stock' : `${stock[p.id]} left`}, alert at {p.lowStockAt}</p></div><button type="button" className="btn-line min-h-11 px-4 text-sm" aria-label={`Adjust stock: ${p.name}`} onClick={() => setAdjusting(p)}>Adjust</button></li>)}</ul> : <p className="text-mute">Every product is above its alert level.</p>}
           </Panel>
         <Panel title="Recent activity" id="activity">
           {activity.length ? <ul className="divide-y divide-line">{activity.slice(0, 8).map((a) => <li key={`${a.at}${a.text}`} className="flex flex-wrap justify-between gap-x-4 py-2.5"><span>{a.text}</span><span className="text-sm text-mute">{when(a.at)}</span></li>)}</ul> : <p className="text-mute">Changes to orders and stock will be listed here.</p>}
         </Panel>
         </div>
       </main>
-      {adjusting && <AdjustStock key={adjusting.id} product={adjusting} onClose={() => setAdjusting(null)} />}
+      {adjusting && <AdjustStock key={adjusting.id} product={adjusting} onClose={() => { setAdjusting(null); requestAnimationFrame(() => { if (document.activeElement === document.body) focusNext('stock'); }); }} />}
     </div>
   );
 }

@@ -72,13 +72,13 @@ export default function Shop({ onlyOffers = false }: { onlyOffers?: boolean }) {
         <div className="min-w-0 flex-1">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p role="status" className="text-mute">{shown.length} {shown.length === 1 ? 'product' : 'products'}</p>
-            <label className="flex items-center gap-2 text-sm">Sort by
-              <select value={sort} onChange={(e) => set('sort', e.target.value === 'popular' ? '' : e.target.value)} className="h-11 rounded-xl border border-edge bg-white px-3 text-base">
+            <label className="flex min-w-0 max-w-full flex-wrap items-center gap-2 text-sm">Sort by
+              <select value={sort} onChange={(e) => set('sort', e.target.value === 'popular' ? '' : e.target.value)} className="h-11 min-w-0 max-w-full rounded-xl border border-edge bg-white px-3 text-base">
                 {Object.entries(sorts).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </label>
           </div>
-          {shown.length ? <Grid products={shown} /> : (
+          {shown.length ? <Grid products={shown} heading="h2" /> : (
             <div className="grid gap-4">
               <Empty title="No products found" text={filtered ? 'Try removing a filter or two.' : 'Check the spelling or try a simpler word.'} to={onlyOffers ? '/offers' : '/shop'} action="Clear search and filters" />
             </div>

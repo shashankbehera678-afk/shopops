@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import AddressForm from '../components/AddressForm';
 import { Errors, Page } from '../components/ui';
+import { announce, focusNext } from '../lib/a11y';
 import { cartItems, money, priceCart } from '../lib/pricing';
 import { useStore } from '../lib/store';
 import { Totals } from './Cart';
@@ -24,9 +25,11 @@ export default function Checkout() {
   const option = 'flex cursor-pointer gap-3 rounded-2xl border border-line p-4 has-checked:border-ink has-checked:bg-shell';
 
   const submit = () => {
+    if (busy) return;
     if (!address) return setErrors(['Add a delivery address to continue.']);
     setErrors([]);
     setBusy(true);
+    announce('Processing demo payment');
     // Stands in for the payment provider. No card details exist anywhere in this app.
     setTimeout(() => {
       setBusy(false);
@@ -42,14 +45,16 @@ export default function Checkout() {
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <div className="grid gap-8">
           <section>
-            <h2 className="mb-3 text-xl">Delivery address</h2>
+            <h2 id="delivery" className="mb-3 text-xl">Delivery address</h2>
             <div className="grid gap-3">
+              {addresses.length > 0 && <div role="radiogroup" aria-labelledby="delivery" className="grid gap-3">
               {addresses.map((a) => (
-                <label key={a.id} className={option}><input type="radio" name="address" className="mt-1 size-4.5 accent-ink" checked={picked === a.id} onChange={() => setPicked(a.id)} /><span><strong className="font-semibold">{a.recipient}</strong><br />{a.line1}, {a.city}, {a.state} {a.pin}<br /><span className="text-mute">+91 {a.phone}</span></span></label>
+                <label key={a.id} className={option}><input id={`address-${a.id}`} type="radio" name="address" className="mt-1 size-4.5 accent-ink" checked={picked === a.id} onChange={() => setPicked(a.id)} /><span><strong className="font-semibold">{a.recipient}</strong><br />{a.line1}, {a.city}, {a.state} {a.pin}<br /><span className="text-mute">+91 {a.phone}</span></span></label>
               ))}
+              </div>}
               {adding || !addresses.length ? (
-                <div className="rounded-2xl border border-line p-5"><AddressForm name={user.name} onCancel={addresses.length ? () => setAdding(false) : undefined} onSave={(a) => { saveAddress(a); setPicked(a.id); setAdding(false); setErrors([]); }} /></div>
-              ) : <button type="button" className="link justify-self-start" onClick={() => setAdding(true)}>Add a new address</button>}
+                <div className="rounded-2xl border border-line p-5"><AddressForm name={user.name} focus={adding} onCancel={addresses.length ? () => { setAdding(false); focusNext('address-add'); } : undefined} onSave={(a) => { saveAddress(a); setPicked(a.id); setAdding(false); setErrors([]); announce('Address saved'); focusNext(`address-${a.id}`); }} /></div>
+              ) : <button id="address-add" type="button" className="link justify-self-start" onClick={() => setAdding(true)}>Add a new address</button>}
             </div>
           </section>
           <fieldset>
@@ -66,7 +71,7 @@ export default function Checkout() {
           <ul className="grid gap-2">{items.map((i) => <li key={i.productId} className="flex justify-between gap-4"><span>{i.name} × {i.qty}</span><span>{money(i.unitPrice * i.qty)}</span></li>)}</ul>
           <Totals price={price} coupon={coupon} />
           <Errors list={errors} />
-          <button type="button" className="btn" disabled={busy} onClick={submit}>{busy ? 'Processing demo payment…' : `Place demo order, ${money(price.total)}`}</button>
+          <button type="button" className="btn" aria-disabled={busy} onClick={submit}>{busy ? 'Processing demo payment…' : `Place demo order, ${money(price.total)}`}</button>
           <button type="button" className="link justify-self-center" onClick={() => go('/cart')}>Back to cart</button>
         </section>
       </div>

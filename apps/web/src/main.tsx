@@ -43,6 +43,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <StoreProvider>
       <Sprite />
+      <div id="announcer" role="status" className="sr-only" />
       <RouterProvider router={router} />
     </StoreProvider>
   </StrictMode>,

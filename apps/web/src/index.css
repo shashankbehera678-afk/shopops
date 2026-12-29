@@ -21,12 +21,17 @@
   h1, h2, h3 { @apply font-bold tracking-tight; }
   button, select, summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 3px solid var(--color-orange); outline-offset: 2px; }
+  ::placeholder { color: var(--color-mute); opacity: 1; }
+  /* Dark ring with a white gap, so it shows on white, beige and photos. Dark areas use orange. */
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+  .on-dark :focus-visible { outline-color: var(--color-orange); box-shadow: none; }
+  /* Headings and sections that only receive focus from code. */
+  [tabindex='-1']:focus-visible { outline: none; box-shadow: none; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 }
 
 @utility wrap { @apply mx-auto w-full max-w-310 px-4; }
-@utility btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-6 font-semibold text-white hover:bg-[#3a2e28] disabled:bg-[#b5aaa3]; }
+@utility btn { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink px-6 font-semibold text-white hover:bg-[#3a2e28] disabled:bg-[#b5aaa3] aria-disabled:cursor-progress; }
 @utility btn-line { @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-edge bg-white px-6 font-semibold text-ink hover:bg-shell disabled:text-edge; }
 @utility link { @apply inline-flex min-h-11 items-center font-semibold text-burnt hover:underline; }
 @utility field { @apply h-12 w-full rounded-xl border border-edge bg-white px-4 text-base text-ink; }

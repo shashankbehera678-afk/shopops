@@ -1,6 +1,7 @@
-import { useEffect, useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import sprite from '../assets/sprite.svg?raw';
+import { announce, focusNext } from '../lib/a11y';
 import { money } from '../lib/pricing';
 import { useStore } from '../lib/store';
 import type { OrderStatus, Product } from '../lib/types';
@@ -93,12 +94,13 @@ export function Empty({ title, text, to = '/shop', action = 'Browse products' }:
   );
 }
 
-export function Field({ label, error, ...input }: { label: string; error?: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ label, error, hint, ...input }: { label: string; error?: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-1 block text-sm font-semibold">{label}</label>
-      <input id={id} className={`field ${error ? 'border-bad' : ''}`} aria-invalid={!!error} aria-describedby={error ? `${id}-e` : undefined} {...input} />
+      <input id={id} className={`field ${error ? 'border-bad' : ''}`} aria-invalid={!!error} aria-describedby={[hint && `${id}-h`, error && `${id}-e`].filter(Boolean).join(' ') || undefined} {...input} />
+      {hint && <p id={`${id}-h`} className="mt-1 text-sm text-mute">{hint}</p>}
       {error && <p id={`${id}-e`} className="mt-1 text-sm font-medium text-bad">{error}</p>}
     </div>
   );
@@ -146,23 +148,24 @@ export function StockNote({ left }: { left: number }) {
   return <span className="font-medium text-good">In stock</span>;
 }
 
-export function WishButton({ product }: { product: Product }) {
+export function WishButton({ product, onToggle }: { product: Product; onToggle?: () => void }) {
   const { wishlist, toggleWish } = useStore();
   const saved = wishlist.includes(product.id);
   return (
-    <button type="button" onClick={() => toggleWish(product.id)} aria-pressed={saved} aria-label={`${saved ? 'Remove from' : 'Save to'} wishlist: ${product.name}`} className="grid size-11 place-items-center rounded-full bg-white/90 hover:bg-white">
+    <button type="button" onClick={() => { toggleWish(product.id); onToggle?.(); }} aria-pressed={saved} aria-label={`Wishlist: ${product.name}`} className="grid size-11 place-items-center rounded-full bg-white/90 hover:bg-white">
       <Icon name="heart" size={24} fill={saved ? '#ff8a1f' : 'none'} />
     </button>
   );
 }
 
 export function Quantity({ value, max, onChange, name }: { value: number; max: number; onChange: (n: number) => void; name: string }) {
-  const b = 'grid size-11 place-items-center text-xl disabled:text-edge';
+  // aria-disabled, not disabled, so focus stays on the button at the lowest or highest amount.
+  const b = 'grid size-11 place-items-center rounded-full text-xl aria-disabled:cursor-not-allowed aria-disabled:text-edge';
   return (
     <div role="group" aria-label={`Quantity of ${name}`} className="inline-flex items-center rounded-full border border-edge">
-      <button type="button" className={b} aria-label="One less" disabled={value <= 1} onClick={() => onChange(value - 1)}>−</button>
+      <button type="button" className={b} aria-label="One less" aria-disabled={value <= 1} onClick={() => value > 1 && onChange(value - 1)}>−</button>
       <span aria-live="polite" className="min-w-7 text-center font-semibold">{value}</span>
-      <button type="button" className={b} aria-label="One more" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+      <button type="button" className={b} aria-label="One more" aria-disabled={value >= max} onClick={() => value < max && onChange(value + 1)}>+</button>
     </div>
   );
 }
@@ -177,25 +180,25 @@ function AddButton({ product: p }: { product: Product }) {
   const inCart = cart[p.id] ?? 0;
   const full = left === 0 || inCart >= left;
   return (
-    <button type="button" disabled={full} onClick={() => addToCart(p.id)} aria-label={left === 0 ? `Out of stock: ${p.name}` : full ? `All remaining stock is in your cart: ${p.name}` : `Add to cart: ${p.name}`} className="relative z-10 grid size-11.5 shrink-0 place-items-center rounded-full bg-ink text-white hover:bg-[#3a2e28] disabled:bg-[#b5aaa3]">
+    <button type="button" disabled={left === 0} aria-disabled={full} onClick={() => { if (!full && addToCart(p.id)) announce(`Added to cart: ${p.name}. ${inCart + 1} in your cart.`); }} aria-label={`${left === 0 ? 'Out of stock' : full ? 'All remaining stock is in your cart' : 'Add to cart'}: ${p.name}${inCart ? `, ${inCart} in cart` : ''}`} className="relative z-10 grid size-11.5 shrink-0 place-items-center rounded-full bg-ink text-white hover:bg-[#3a2e28] aria-disabled:cursor-not-allowed aria-disabled:bg-[#b5aaa3]">
       <Icon name="cart" size={21} />
       {inCart > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-orange px-1 text-center text-[13px] font-bold leading-5 text-ink">{inCart}</span>}
     </button>
   );
 }
 
-export function ProductCard({ product: p }: { product: Product }) {
+export function ProductCard({ product: p, heading: H = 'h3' }: { product: Product; heading?: 'h2' | 'h3' }) {
   const { stock } = useStore();
   const left = stock[p.id] ?? 0;
   return (
     <article className="relative flex min-w-0 flex-col gap-1 rounded-[18px] bg-shell p-4">
       <Art id={p.art} label={p.name} tint={p.tint} className={`-mx-4 -mt-4 w-[calc(100%+2rem)] max-w-none rounded-t-[18px] ${left === 0 ? 'opacity-45' : ''}`} />
-      <h3 className="mt-2 text-[17px] font-semibold leading-snug tracking-normal">
+      <H className="mt-2 text-[17px] font-semibold leading-snug tracking-normal">
         <Link to={`/product/${p.id}`} className="after:absolute after:inset-0 after:rounded-[18px] hover:underline">{p.name}</Link>
-      </h3>
+      </H>
       <p className="text-[15px] text-mute">{p.kind}</p>
       <div className="mt-1"><Price product={p} /></div>
-      <div className="mt-auto flex min-h-12 items-center justify-between gap-1 text-sm">
+      <div className="mt-auto flex min-h-12 flex-wrap items-center justify-between gap-1 text-sm">
         {left < 5 ? <StockNote left={left} /> : <Rating product={p} />}
         <AddButton product={p} />
       </div>
@@ -204,18 +207,18 @@ export function ProductCard({ product: p }: { product: Product }) {
   );
 }
 
-export const Grid = ({ products }: { products: Product[] }) => (
-  <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">{products.map((p) => <ProductCard key={p.id} product={p} />)}</div>
+export const Grid = ({ products, heading }: { products: Product[]; heading?: 'h2' | 'h3' }) => (
+  <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(8.5rem,calc(50%-0.6rem))),1fr))] gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">{products.map((p) => <ProductCard key={p.id} product={p} heading={heading} />)}</div>
 );
 
 /** The same details and actions as ProductCard, laid out as one full-width row. */
-function ProductRow({ product: p }: { product: Product }) {
+function ProductRow({ product: p, onToggle }: { product: Product; onToggle: () => void }) {
   const { stock } = useStore();
   const left = stock[p.id] ?? 0;
   return (
-    <li className="relative flex items-center gap-3 rounded-[18px] bg-shell p-3 sm:gap-5 sm:pr-5">
+    <li className="relative flex min-w-0 flex-wrap items-center gap-3 rounded-[18px] bg-shell p-3 sm:gap-5 sm:pr-5">
       <Art id={p.art} label={p.name} tint={p.tint} className={`w-24 shrink-0 rounded-xl sm:w-32 ${left === 0 ? 'opacity-45' : ''}`} />
-      <div className="grid min-w-0 flex-1 gap-1 md:grid-cols-[1fr_15rem] md:items-center md:gap-5">
+      <div className="grid min-w-0 flex-1 basis-24 gap-1 md:grid-cols-[1fr_15rem] md:items-center md:gap-5">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold leading-snug tracking-normal">
             <Link to={`/product/${p.id}`} className="after:absolute after:inset-0 after:rounded-[18px] hover:underline">{p.name}</Link>
@@ -225,17 +228,23 @@ function ProductRow({ product: p }: { product: Product }) {
         </div>
         <Price product={p} />
       </div>
-      <div className="relative z-10 flex shrink-0 flex-col items-center gap-2 sm:flex-row sm:gap-3">
-        <WishButton product={p} />
+      <div className="relative z-10 ml-auto flex shrink-0 flex-col items-center gap-2 sm:flex-row sm:gap-3">
+        <WishButton product={p} onToggle={onToggle} />
         <AddButton product={p} />
       </div>
     </li>
   );
 }
 
-export const ProductList = ({ products }: { products: Product[] }) => (
-  <ul className="grid gap-3">{products.map((p) => <ProductRow key={p.id} product={p} />)}</ul>
-);
+/** The wishlist. Removing a row moves focus to the product that takes its place. */
+export function ProductList({ products }: { products: Product[] }) {
+  const list = useRef<HTMLUListElement>(null);
+  const removed = (p: Product, i: number) => {
+    announce(`Removed from wishlist: ${p.name}`);
+    focusNext(() => { const links = list.current?.querySelectorAll<HTMLElement>('h2 a'); return links?.[Math.min(i, links.length - 1)]; });
+  };
+  return <ul ref={list} className="grid gap-3">{products.map((p, i) => <ProductRow key={p.id} product={p} onToggle={() => removed(p, i)} />)}</ul>;
+}
 
 export const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const dateOf = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });

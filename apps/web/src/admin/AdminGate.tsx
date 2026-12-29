@@ -13,6 +13,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     if (!username.trim() || !password) return setError('Enter your username and password.');
     setBusy(true);
     try {
@@ -32,9 +33,9 @@ function SignIn({ onDone }: { onDone: () => void }) {
         <form noValidate onSubmit={submit} className="grid gap-4 rounded-3xl bg-white p-6 sm:p-8">
           <h1 className="text-2xl">Admin sign in</h1>
           <Errors list={error ? [error] : []} />
-          <Field label="Username" autoComplete="username" autoCapitalize="none" autoFocus value={username} onChange={(e) => { setUsername(e.target.value); setError(''); }} />
-          <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
-          <button type="submit" className="btn mt-1" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <Field required label="Username" autoComplete="username" autoCapitalize="none" autoFocus value={username} onChange={(e) => { setUsername(e.target.value); setError(''); }} />
+          <Field required label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
+          <button type="submit" className="btn mt-1" aria-disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
       </div>
     </main>
