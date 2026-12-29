@@ -6,11 +6,14 @@ import { products } from '../lib/catalog';
 import { canCancel, money, nextStatus } from '../lib/pricing';
 import { change, periodStats, placedAt } from '../lib/stats';
 import { useStore } from '../lib/store';
-import type { OrderStatus, Product } from '../lib/types';
 import { Count, useSeen } from './motion';
+import type { OrderStatus, Product } from '../lib/types';
 
 const later: [string, IconName][] = [['Products', 'box'], ['Categories', 'grid'], ['Offers', 'tag'], ['Customers', 'users'], ['Reports', 'chart'], ['Settings', 'gear']];
 const here: [string, IconName, string][] = [['Dashboard', 'home', 'top'], ['Orders', 'list', 'orders'], ['Inventory', 'stock', 'stock'], ['Activity log', 'clock', 'activity']];
+
+const stepIcon: Record<OrderStatus, IconName> = { Placed: 'list', Confirmed: 'check', Packed: 'box', Shipped: 'truck', Delivered: 'home', Cancelled: 'cross' };
+const action = 'btn-line min-h-11 px-4 text-sm';
 
 const Panel = ({ title, id, children, note }: { title: string; id?: string; children: ReactNode; note?: ReactNode }) => (
   <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className="panel scroll-mt-4">
@@ -211,9 +214,11 @@ export default function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                           <td className="whitespace-nowrap px-3 py-2 text-right font-semibold">{money(o.total)}</td>
                           <td className="px-3 py-2"><Status status={o.status} /></td>
                           <td className="whitespace-nowrap px-3 py-2">{when(placedAt(o))}</td>
-                          <td className="whitespace-nowrap px-3 py-1">
-                            {next ? <button type="button" className="link mr-4" aria-label={`Mark ${next.toLowerCase()}: ${o.id}`} onClick={() => move(o.id, next)}>Mark {next.toLowerCase()}</button> : <span className="inline-flex min-h-11 items-center text-mute">Done</span>}
-                            {canCancel(o.status) && <button type="button" className="link text-bad" aria-label={`Cancel ${o.id}`} onClick={() => confirm(`Cancel order ${o.id}? This can’t be undone.`) && move(o.id, 'Cancelled')}>Cancel</button>}
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <div className="flex gap-2">
+                            {next ? <button type="button" className={`${action} min-w-42 border-burnt text-burnt`} aria-label={`Mark ${next.toLowerCase()}: ${o.id}`} onClick={() => move(o.id, next)}><Icon name={stepIcon[next]} size={18} />Mark {next.toLowerCase()}</button> : <span className="inline-flex min-h-11 items-center text-mute">Done</span>}
+                            {canCancel(o.status) && <button type="button" className={`${action} border-bad text-bad`} aria-label={`Cancel ${o.id}`} onClick={() => confirm(`Cancel order ${o.id}? This can’t be undone.`) && move(o.id, 'Cancelled')}><Icon name={stepIcon.Cancelled} size={18} />Cancel</button>}
+                            </div>
                           </td>
                         </tr>
                       );
