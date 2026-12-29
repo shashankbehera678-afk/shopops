@@ -5,6 +5,8 @@ import { Art, Grid, Icon, useTitle, type IconName } from '../components/ui';
 import { categories, products } from '../lib/catalog';
 import { money, offers, FREE_DELIVERY_FROM } from '../lib/pricing';
 
+const categoryPhotos = import.meta.glob<string>('../assets/categories/*.webp', { eager: true, import: 'default' });
+
 const promises: [IconName, string, string][] = [
   ['truck', 'Free delivery', `On orders of ${money(FREE_DELIVERY_FROM)} or more`],
   ['shield', 'Demo payments', 'No card details needed'],
@@ -53,9 +55,9 @@ export default function Home() {
       <section id="categories" className="wrap pt-10">
         <h2 className="mb-4 text-[26px]">Shop by category</h2>
         <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5 lg:grid-cols-8">
-          {[...categories.map((c) => ({ ...c, to: `/shop?category=${c.slug}` })), { slug: 'all', name: 'All', art: '', to: '/shop' }].map((c) => (
+          {[...categories.map((c) => ({ ...c, to: `/shop?category=${c.slug}` })), { slug: 'all', name: 'All', to: '/shop' }].map((c) => (
             <Link key={c.slug} to={c.to} className="flex flex-col items-center gap-1 rounded-2xl bg-shell overflow-hidden pb-3 text-[13px] font-semibold hover:bg-beige sm:text-[15px]">
-              {c.art ? <Art id={c.art} className="w-full" /> : <span className="grid flex-1 place-items-center"><Icon name="grid" size={34} /></span>}
+              <img src={categoryPhotos[`../assets/categories/${c.slug}.webp`]} alt="" width={320} height={320} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
               {c.name}
             </Link>
           ))}

@@ -1,13 +1,13 @@
 import type { CategorySlug, Product } from './types';
 
-export const categories: { slug: CategorySlug; name: string; art: string }[] = [
-  { slug: 'electronics', name: 'Electronics', art: 'cam' },
-  { slug: 'fashion', name: 'Fashion', art: 'tee' },
-  { slug: 'home', name: 'Home', art: 'chair' },
-  { slug: 'beauty', name: 'Beauty', art: 'perf' },
-  { slug: 'sports', name: 'Sports', art: 'shoe' },
-  { slug: 'gaming', name: 'Gaming', art: 'pad' },
-  { slug: 'books', name: 'Books', art: 'book' },
+export const categories: { slug: CategorySlug; name: string }[] = [
+  { slug: 'electronics', name: 'Electronics' },
+  { slug: 'fashion', name: 'Fashion' },
+  { slug: 'home', name: 'Home' },
+  { slug: 'beauty', name: 'Beauty' },
+  { slug: 'sports', name: 'Sports' },
+  { slug: 'gaming', name: 'Gaming' },
+  { slug: 'books', name: 'Books' },
 ];
 
 const rs = (rupees: number) => rupees * 100;

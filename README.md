@@ -37,3 +37,5 @@ Open http://localhost:5173 for the store and http://localhost:5173/admin for the
 ## Product photos
 
 Save a square WebP as `apps/web/src/assets/products/<art>.webp`, where `<art>` is the product's `art` value in `lib/catalog.ts`. The store picks it up automatically. Until a photo exists, that product shows a drawing.
+
+Category photos work the same way: `apps/web/src/assets/categories/<slug>.webp`, plus `all.webp` for the All tile.
