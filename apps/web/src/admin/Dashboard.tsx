@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Field, Icon, Logo, Status, useTitle, when, type IconName } from '../components/ui';
 import { products } from '../lib/catalog';
@@ -6,6 +6,7 @@ import { canCancel, money, nextStatus } from '../lib/pricing';
 import { change, periodStats, placedAt } from '../lib/stats';
 import { useStore } from '../lib/store';
 import type { Product } from '../lib/types';
+import { Count, useSeen } from './motion';
 
 const later: [string, IconName][] = [['Products', 'box'], ['Categories', 'grid'], ['Offers', 'tag'], ['Customers', 'users'], ['Reports', 'chart'], ['Settings', 'gear']];
 const here: [string, IconName, string][] = [['Dashboard', 'home', 'top'], ['Orders', 'list', 'orders'], ['Inventory', 'stock', 'stock'], ['Activity log', 'clock', 'activity']];
@@ -19,6 +20,7 @@ const Panel = ({ title, id, children, note }: { title: string; id?: string; chil
 
 function SalesChart({ daily }: { daily: { day: number; sales: number }[] }) {
   const [hover, setHover] = useState<number | null>(null);
+  const [ref, seen] = useSeen<HTMLDivElement>();
   const max = Math.max(...daily.map((d) => d.sales), 1);
   const step = 10 ** Math.floor(Math.log10(max));
   const top = [1, 2, 2.5, 5, 10].map((m) => m * step).find((v) => v >= max)!;
@@ -33,8 +35,8 @@ function SalesChart({ daily }: { daily: { day: number; sales: number }[] }) {
       <div className="flex gap-2">
         <div aria-hidden="true" className="flex h-66 flex-col justify-between text-right text-sm text-mute">{[top, top / 2, 0].map((v) => <span key={v} className="-my-2.5">{short(v)}</span>)}</div>
         <div className="min-w-0 flex-1">
-          <div role="img" aria-label={`Daily sales. Best day ${label(daily[best]!.day)} with ${money(daily[best]!.sales)}.`} onMouseLeave={() => setHover(null)} className={`flex h-66 items-end border-b border-edge bg-[linear-gradient(var(--color-line)_1px,transparent_1px)] bg-size-[100%_50%] ${every > 1 ? 'gap-px sm:gap-1' : 'gap-2 sm:gap-5'}`}>
-            {daily.map((d, i) => <div key={d.day} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} className="flex h-full flex-1 items-end"><div className={`w-full rounded-t ${i === (hover ?? best) ? 'bg-orange' : 'bg-[#ffd3a6]'}`} style={{ height: `${(d.sales / top) * 100}%` }} /></div>)}
+          <div ref={ref} data-seen={seen} role="img" aria-label={`Daily sales. Best day ${label(daily[best]!.day)} with ${money(daily[best]!.sales)}.`} onMouseLeave={() => setHover(null)} className={`flex h-66 items-end border-b border-edge bg-[linear-gradient(var(--color-line)_1px,transparent_1px)] bg-size-[100%_50%] ${every > 1 ? 'gap-px sm:gap-1' : 'gap-2 sm:gap-5'}`}>
+            {daily.map((d, i) => <div key={d.day} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} className="flex h-full flex-1 items-end"><div className={`chart-bar w-full rounded-t ${i === (hover ?? best) ? 'bg-orange' : 'bg-[#ffd3a6]'}`} style={{ height: `${(d.sales / top) * 100}%`, animationDelay: `${(i / daily.length) * 300}ms` }} /></div>)}
           </div>
           <div aria-hidden="true" className="flex pt-2 text-sm text-mute">{daily.filter((_, i) => i % every === 0).map((d, i, all) => <span key={d.day} className="whitespace-nowrap text-center" style={{ flex: every > 1 ? (i === all.length - 1 ? daily.length % every || every : every) : 1, textAlign: every > 1 ? 'left' : 'center' }}>{every > 1 ? label(d.day) : new Date(d.day).toLocaleDateString('en-IN', { weekday: 'short' })}</span>)}</div>
         </div>
@@ -49,10 +51,14 @@ function StatusRing({ status }: { status: Record<keyof typeof ringColours, numbe
   const rows = Object.entries(status) as [keyof typeof ringColours, number][];
   const total = rows.reduce((s, [, n]) => s + n, 0);
   let offset = 0;
+  const [ref, seen] = useSeen<SVGSVGElement>();
+  const sweep = useId();
   return (
     <div className="flex flex-wrap items-center justify-center gap-5">
-      <svg role="img" aria-label={`${total} orders by status`} viewBox="0 0 160 160" className="size-42 shrink-0">
+      <svg ref={ref} data-seen={seen} role="img" aria-label={`${total} orders by status`} viewBox="0 0 160 160" className="size-42 shrink-0">
         {total === 0 && <circle cx="80" cy="80" r="60" fill="none" stroke="#e9e2dd" strokeWidth="26" />}
+        <mask id={sweep} maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="160"><circle className="chart-ring" cx="80" cy="80" r="60" fill="none" stroke="#fff" strokeWidth="30" pathLength={100} strokeDasharray="101 101" transform="rotate(-90 80 80)" /></mask>
+        <g mask={`url(#${sweep})`}>
         {rows.map(([name, n]) => {
           if (!n) return null;
           const share = (n / total) * 100;
@@ -61,6 +67,7 @@ function StatusRing({ status }: { status: Record<keyof typeof ringColours, numbe
           offset += share;
           return arc;
         })}
+        </g>
         <text x="80" y="83" textAnchor="middle" fontSize="26" fontWeight="700" fill="#1c1512">{total}</text>
         <text x="80" y="100" textAnchor="middle" fontSize="13" fill="#655b55">orders</text>
       </svg>
@@ -107,10 +114,11 @@ export default function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const word = query.trim().toLowerCase();
   const found = [...orders].sort((a, b) => placedAt(b) - placedAt(a)).filter((o) => `${o.id} ${o.customer} ${o.status}`.toLowerCase().includes(word));
 
-  const kpis: [string, string, IconName, number | undefined][] = [
-    ['Total sales', money(Math.round(stats.now.sales / 100) * 100), 'trend', change(stats.now.sales, stats.before.sales)],
-    ['Total orders', stats.now.orders.toLocaleString('en-IN'), 'box', change(stats.now.orders, stats.before.orders)],
-    ['Active customers', String(stats.now.customers), 'users', change(stats.now.customers, stats.before.customers)],
+  const count = (n: number) => n.toLocaleString('en-IN');
+  const kpis: [string, number, (n: number) => string, IconName, number | undefined][] = [
+    ['Total sales', stats.now.sales, (n) => money(Math.round(n / 100) * 100), 'trend', change(stats.now.sales, stats.before.sales)],
+    ['Total orders', stats.now.orders, count, 'box', change(stats.now.orders, stats.before.orders)],
+    ['Active customers', stats.now.customers, count, 'users', change(stats.now.customers, stats.before.customers)],
   ];
   const nav = 'relative flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3.5 text-[15px]';
 
@@ -139,20 +147,20 @@ export default function Dashboard({ onSignOut }: { onSignOut: () => void }) {
         </div>
         <p className="rounded-xl bg-[#ffe8cc] px-4 py-2.5 text-[15px]">Preview with sample data, saved only in this browser.</p>
         <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
-          {kpis.map(([name, value, icon, diff]) => (
+          {kpis.map(([name, value, format, icon, diff]) => (
             <div key={name} className="panel flex flex-wrap items-center gap-x-3.5 gap-y-2.5 p-4">
               <span className="grid size-11.5 place-items-center rounded-xl bg-[#fff0e0] text-burnt"><Icon name={icon} size={24} /></span>
-              <div className="flex-[1_1_104px]"><strong className="block text-[clamp(21px,2vw,26px)] font-bold leading-tight tracking-tight">{value}</strong><span className="block text-sm text-mute">{name}</span>{diff !== undefined && <span className={`block text-sm font-semibold ${diff < 0 ? 'text-bad' : 'text-good'}`}>{diff === 0 ? 'No change' : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)}%`}</span>}</div>
+              <div className="flex-[1_1_104px]"><strong className="block text-[clamp(21px,2vw,26px)] font-bold leading-tight tracking-tight"><Count value={value} format={format} /></strong><span className="block text-sm text-mute">{name}</span>{diff !== undefined && <span className={`block text-sm font-semibold ${diff < 0 ? 'text-bad' : 'text-good'}`}>{diff === 0 ? 'No change' : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)}%`}</span>}</div>
             </div>
           ))}
           <div className="panel flex flex-wrap items-center gap-x-3.5 gap-y-2.5 p-4">
             <span className="grid size-11.5 place-items-center rounded-xl bg-[#fff0e0] text-burnt"><Icon name="tag" size={24} /></span>
-            <div className="flex-[1_1_104px]"><strong className="block text-[clamp(21px,2vw,26px)] font-bold leading-tight tracking-tight">{products.length}</strong><span className="block text-sm text-mute">Products</span><span className="block text-sm font-semibold text-burnt">{low.length} low on stock</span></div>
+            <div className="flex-[1_1_104px]"><strong className="block text-[clamp(21px,2vw,26px)] font-bold leading-tight tracking-tight"><Count value={products.length} format={count} /></strong><span className="block text-sm text-mute">Products</span><span className="block text-sm font-semibold text-burnt">{low.length} low on stock</span></div>
           </div>
         </div>
         <div className="grid items-stretch gap-3.5 xl:grid-cols-[1.7fr_1fr]">
           <Panel title="Sales by day"><SalesChart key={days} daily={stats.daily} /></Panel>
-          <Panel title="Orders by status"><StatusRing status={stats.status} /><p className="mt-4 text-sm text-mute">Processing covers placed, confirmed and packed.</p></Panel>
+          <Panel title="Orders by status"><StatusRing key={days} status={stats.status} /><p className="mt-4 text-sm text-mute">Processing covers placed, confirmed and packed.</p></Panel>
         </div>
           <Panel title="Orders" id="orders" note={<input type="search" aria-label="Search orders" placeholder="Search number, name, status" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(6); }} className="h-11 w-full rounded-xl border border-edge px-3.5 text-base sm:w-70" />}>
             {found.length ? (
